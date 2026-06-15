@@ -1,0 +1,48 @@
+# selftests/ci.github-actions.yml.template
+# ---------------------------------------------------------------------------
+# NON-ACTIVATING TEMPLATE. This file does NOTHING where it sits. To enable CI,
+# copy it into .github/workflows/ (e.g. `selftests.yml`) on a branch you control:
+#
+#     mkdir -p .github/workflows
+#     cp selftests/ci.github-actions.yml.template .github/workflows/selftests.yml
+#
+# It is delivered as a template on purpose so that merging the selftests/ tree
+# does not silently turn on CI for a shared repository.
+#
+# What it does once activated: on Linux, install bats, then run the CI layer
+# under --strict (a real Linux runner HAS symlink + chmod capabilities, so any
+# SKIP[CAP:*] there is a genuine problem; SKIP[LIVE] is tolerated because the
+# live layer touches real /tmp and /var/run and is opt-in via run-live.sh).
+# ---------------------------------------------------------------------------
+name: selftests (CI layer)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  ci-layer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install bats
+        run: sudo apt-get update && sudo apt-get install -y bats
+
+      - name: Run CI-layer selftests (strict)
+        run: bash selftests/run-ci.sh --strict
+
+  # Optional: a separate, manually-triggered job for the LIVE layer. It touches
+  # real /tmp and /var/run, so keep it OFF the push/PR path. Uncomment to use.
+  #
+  # live-layer:
+  #   if: ${{ github.event_name == 'workflow_dispatch' }}
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - run: sudo apt-get update && sudo apt-get install -y bats
+  #     - name: Run LIVE-layer selftests (root, strict)
+  #       run: sudo SELFTEST_LIVE=1 bash selftests/run-live.sh --strict
